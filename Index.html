@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sopa de Letras Animada</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .letter-cell {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            font-weight: 700;
+            border-radius: 8px;
+            position: relative;
+        }
+
+        .letter-cell:hover:not(.found):not(.selected) {
+            background-color: #e2e8f0;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        .letter-cell.selected {
+            background-color: #3b82f6 !important;
+            color: white;
+            transform: scale(1.1);
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+
+        .letter-cell.found {
+            background-color: #10b981 !important;
+            color: white;
+            animation: pulse-green 0.5s ease-in-out;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .word-item {
+            transition: all 0.4s ease;
+        }
+
+        .word-item.found {
+            text-decoration: line-through;
+            background-color: #dcfce7 !important;
+            color: #166534;
+            opacity: 0.7;
+            transform: scale(0.95);
+        }
+
+        .grid-container {
+            display: grid;
+            gap: 6px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        /* Estilo para confeti */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            z-index: 101;
+            pointer-events: none;
+        }
+
+        #message-box {
+            display: none;
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+
+        .card-hover {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8">
+
+    <!-- Notificaciones flotantes -->
+    <div id="message-box" class="animate__animated animate__fadeInDown bg-blue-600 text-white px-8 py-3 rounded-full shadow-2xl font-bold">
+        <span id="message-text"></span>
+    </div>
+
+    <div class="max-w-5xl mx-auto">
+        <header class="text-center mb-10 animate__animated animate__fadeIn">
+            <h1 class="text-5xl font-black text-slate-800 mb-2 tracking-tight">SOPA DE LETRAS</h1>
+            <div class="h-1 w-24 bg-blue-500 mx-auto rounded-full mb-4"></div>
+            <p class="text-slate-500 font-medium">Desafía tu mente y encuentra las palabras</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            
+            <!-- Panel Lateral -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 card-hover animate__animated animate__fadeInLeft">
+                    <h2 class="text-xl font-bold mb-4 flex items-center text-slate-700">
+                        <svg class="w-6 h-6 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        Partida
+                    </h2>
+                    <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl mb-3">
+                        <span class="text-slate-500 text-sm font-semibold uppercase">Tiempo</span>
+                        <span id="timer" class="font-mono text-xl font-bold text-blue-600">00:00</span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl mb-6">
+                        <span class="text-slate-500 text-sm font-semibold uppercase">Progreso</span>
+                        <span id="score" class="font-bold text-2xl text-green-600">0/0</span>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-xs font-bold text-slate-400 uppercase ml-1">Categoría</label>
+                            <select id="category-select" class="w-full mt-1 p-3 bg-slate-100 border-none rounded-xl focus:ring-4 focus:ring-blue-200 outline-none font-semibold text-slate-700 cursor-pointer transition-all">
+                                <option value="animales">🦁 Animales</option>
+                                <option value="tecnologia">💻 Tecnología</option>
+                                <option value="frutas">🍎 Frutas</option>
+                                <option value="paises">🌍 Países</option>
+                            </select>
+                        </div>
+
+                        <button id="reset-btn" class="w-full bg-slate-800 hover:bg-black text-white font-bold py-4 rounded-xl transition-all shadow-lg active:scale-95">
+                            NUEVO JUEGO
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 card-hover animate__animated animate__fadeInLeft" style="animation-delay: 0.1s">
+                    <h2 class="text-xl font-bold mb-4 text-slate-700">Palabras</h2>
+                    <div id="word-list" class="flex flex-wrap gap-2">
+                        <!-- Palabras cargadas dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tablero -->
+            <div class="lg:col-span-3">
+                <div class="bg-white p-6 rounded-[2.5rem] shadow-xl border border-slate-200 animate__animated animate__zoomIn">
+                    <div id="game-grid" class="grid-container">
+                        <!-- Celdas generadas por JS -->
+                    </div>
+                </div>
+                <p class="mt-6 text-center text-slate-400 font-medium italic">
+                    Selecciona las letras una a una para formar la palabra
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Victoria -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-[200]">
+        <div class="bg-white p-10 rounded-[3rem] max-w-md w-full text-center shadow-2xl animate__animated animate__bounceIn">
+            <div class="text-8xl mb-6">✨</div>
+            <h2 class="text-4xl font-black mb-2 text-slate-800">¡MAGNÍFICO!</h2>
+            <p id="final-stats" class="text-slate-500 text-lg mb-8"></p>
+            <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-10 rounded-2xl w-full text-xl shadow-xl transition-all active:scale-95">
+                OTRA VEZ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const categories = {
+            animales: ["PERRO", "GATO", "CEBRA", "LEON", "TIGRE", "AGUILA", "ELEFANTE", "BALLENA", "DELFIN", "MONO"],
+            tecnologia: ["GOOGLE", "REACT", "HTML", "CODIGO", "TABLET", "PYTHON", "CHIP", "MOUSE", "TECLADO", "LAPTOP"],
+            frutas: ["MANZANA", "PERA", "BANANO", "MANGO", "SANDIA", "CEREZA", "FRESA", "KIWI", "LIMON", "NARANJA"],
+            paises: ["MEXICO", "ESPANA", "CHILE", "CANADA", "BRASIL", "EGIPTO", "ITALIA", "JAPON", "FRANCIA", "PERU"]
+        };
+
+        const GRID_SIZE = 12;
+        let currentWords = [];
+        let grid = [];
+        let selectedCells = [];
+        let foundWordsCount = 0;
+        let timerSeconds = 0;
+        let timerInterval;
+
+        const gridElement = document.getElementById('game-grid');
+        const wordListElement = document.getElementById('word-list');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const categorySelect = document.getElementById('category-select');
+        const resetBtn = document.getElementById('reset-btn');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+
+        function showNotification(msg) {
+            messageText.innerText = msg;
+            messageBox.style.display = 'block';
+            messageBox.className = "animate__animated animate__fadeInDown bg-blue-600 text-white px-8 py-3 rounded-full shadow-2xl font-bold";
+            setTimeout(() => { 
+                messageBox.className = "animate__animated animate__fadeOutUp bg-blue-600 text-white px-8 py-3 rounded-full shadow-2xl font-bold";
+                setTimeout(() => { messageBox.style.display = 'none'; }, 500);
+            }, 2000);
+        }
+
+        function createConfetti() {
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 50%)`;
+                confetti.style.top = '-10px';
+                confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+                document.body.appendChild(confetti);
+
+                const animation = confetti.animate([
+                    { top: '-10px', opacity: 1 },
+                    { top: '100vh', opacity: 0, transform: `rotate(${Math.random() * 720}deg)` }
+                ], {
+                    duration: Math.random() * 3000 + 2000,
+                    easing: 'cubic-bezier(0, .9, .57, 1)'
+                });
+
+                animation.onfinish = () => confetti.remove();
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerSeconds = 0;
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                const mins = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+                const secs = (timerSeconds % 60).toString().padStart(2, '0');
+                timerElement.innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function initGame() {
+            const cat = categorySelect.value;
+            currentWords = [...categories[cat]].sort(() => 0.5 - Math.random()).slice(0, 8);
+            foundWordsCount = 0;
+            selectedCells = [];
+            scoreElement.innerText = `0/${currentWords.length}`;
+            
+            generateGrid();
+            renderGrid();
+            renderWordList();
+            startTimer();
+
+            gridElement.classList.remove('animate__zoomIn');
+            void gridElement.offsetWidth; // Trigger reflow
+            gridElement.classList.add('animate__zoomIn');
+        }
+
+        function generateGrid() {
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(''));
+
+            currentWords.forEach(word => {
+                let placed = false;
+                let attempts = 0;
+                while (!placed && attempts < 100) {
+                    const direction = Math.floor(Math.random() * 3);
+                    const row = Math.floor(Math.random() * GRID_SIZE);
+                    const col = Math.floor(Math.random() * GRID_SIZE);
+
+                    if (canPlace(word, row, col, direction)) {
+                        placeWord(word, row, col, direction);
+                        placed = true;
+                    }
+                    attempts++;
+                }
+            });
+
+            const alphabet = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ";
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (grid[r][c] === '') {
+                        grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+                    }
+                }
+            }
+        }
+
+        function canPlace(word, row, col, dir) {
+            for (let i = 0; i < word.length; i++) {
+                let r = row, c = col;
+                if (dir === 0) c += i;
+                if (dir === 1) r += i;
+                if (dir === 2) { r += i; c += i; }
+
+                if (r >= GRID_SIZE || c >= GRID_SIZE || (grid[r][c] !== '' && grid[r][c] !== word[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function placeWord(word, row, col, dir) {
+            for (let i = 0; i < word.length; i++) {
+                let r = row, c = col;
+                if (dir === 0) c += i;
+                if (dir === 1) r += i;
+                if (dir === 2) { r += i; c += i; }
+                grid[r][c] = word[i];
+            }
+        }
+
+        function renderGrid() {
+            gridElement.innerHTML = '';
+            gridElement.style.gridTemplateColumns = `repeat(${GRID_SIZE}, 1fr)`;
+            
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'letter-cell text-sm md:text-xl bg-slate-50 border border-slate-100 text-slate-700';
+                    cell.innerText = grid[r][c];
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.onclick = () => handleCellClick(r, c, cell);
+                    gridElement.appendChild(cell);
+                }
+            }
+        }
+
+        function renderWordList() {
+            wordListElement.innerHTML = '';
+            currentWords.forEach((word, index) => {
+                const div = document.createElement('div');
+                div.className = `word-item bg-slate-100 px-4 py-2 rounded-xl font-bold text-slate-600 border border-slate-200 animate__animated animate__fadeInRight`;
+                div.style.animationDelay = `${index * 0.05}s`;
+                div.innerText = word;
+                div.id = `word-${word}`;
+                wordListElement.appendChild(div);
+            });
+        }
+
+        function handleCellClick(r, c, element) {
+            if (element.classList.contains('found')) return;
+
+            const index = selectedCells.findIndex(cell => cell.r === r && cell.c === c);
+            
+            if (index !== -1) {
+                selectedCells.splice(index, 1);
+                element.classList.remove('selected');
+            } else {
+                selectedCells.push({ r, c, element });
+                element.classList.add('selected');
+            }
+
+            checkSelected();
+        }
+
+        function checkSelected() {
+            if (selectedCells.length < 2) return;
+
+            const selectionString = selectedCells.map(c => c.element.innerText).join('');
+            const reversedString = selectionString.split('').reverse().join('');
+
+            let foundWord = null;
+            if (currentWords.includes(selectionString)) foundWord = selectionString;
+            else if (currentWords.includes(reversedString)) foundWord = reversedString;
+
+            if (foundWord) {
+                const wordElement = document.getElementById(`word-${foundWord}`);
+                if (!wordElement.classList.contains('found')) {
+                    markAsFound(foundWord);
+                }
+            }
+        }
+
+        function markAsFound(word) {
+            selectedCells.forEach(cell => {
+                cell.element.classList.remove('selected');
+                cell.element.classList.add('found');
+            });
+
+            const wordTag = document.getElementById(`word-${word}`);
+            wordTag.classList.add('found');
+            wordTag.classList.add('animate__pulse');
+            
+            selectedCells = [];
+            foundWordsCount++;
+            scoreElement.innerText = `${foundWordsCount}/${currentWords.length}`;
+            
+            showNotification(`🎯 ¡${word} encontrada!`);
+
+            if (foundWordsCount === currentWords.length) {
+                setTimeout(endGame, 500);
+            }
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            createConfetti();
+            const stats = `¡Increíble! Encontraste las ${currentWords.length} palabras en ${timerElement.innerText}.`;
+            document.getElementById('final-stats').innerText = stats;
+            document.getElementById('win-modal').classList.remove('hidden');
+        }
+
+        resetBtn.onclick = initGame;
+        categorySelect.onchange = initGame;
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
